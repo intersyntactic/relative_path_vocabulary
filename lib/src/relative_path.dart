@@ -1,0 +1,73 @@
+/// A path relative to wherever a driver's root is, `/`-separated and
+/// normalised. The root itself is the empty path.
+///
+/// Carries no promise about staying inside that root: whether a path may
+/// leave it, and whether a symlink along the way does, are the operator's
+/// choice, enforced by the driver that touches disk. This type only
+/// normalises the text.
+final class RelativePath {
+  RelativePath(String raw) : value = _normalise(raw);
+
+  const RelativePath._(this.value);
+
+  static const root = RelativePath._('');
+
+  final String value;
+
+  /// [raw] with empty and `.` segments dropped and each `..` cancelling the
+  /// name before it, so `a/./b/../c/` is `a/c`. A leading `/` is dropped, so
+  /// `/a` is `a`. A `..` with no name before it to cancel stays, since it
+  /// leaves the root.
+  static String _normalise(String raw) {
+    final segments = <String>[];
+    for (final segment in raw.split('/')) {
+      // wire-ok: path syntax, "this folder" and "go up a level"
+      switch (segment) {
+        case '' || '.':
+          continue;
+        // wire-ok: path syntax, "go up a level"
+        case '..' when segments.isNotEmpty && segments.last != '..':
+          segments.removeLast();
+        default:
+          segments.add(segment);
+      }
+    }
+    return segments.join('/');
+  }
+
+  /// The folder this path is in; the root's folder is the root.
+  ///
+  /// Popping the last segment is right for a real name but wrong for a
+  /// trailing `..`: a `..` does not name something to discard, it means
+  /// "go up", so the folder that contains it is one level further up again,
+  /// not one level back down the chain.
+  RelativePath get folder {
+    if (value.isEmpty) return root;
+    final slash = value.lastIndexOf('/');
+    final last = value.substring(slash + 1);
+    // wire-ok: path syntax, "go up a level"
+    if (last == '..') return RelativePath._('$value/..');
+    return slash == -1 ? root : RelativePath._(value.substring(0, slash));
+  }
+
+  /// The last segment's extension, from its last `.`, such as `.gz` for
+  /// `a.tar.gz`; empty when it has none, and for a name that only starts
+  /// with a `.`, such as `.env`, and for `..`.
+  String get extension {
+    final name = value.substring(value.lastIndexOf('/') + 1);
+    // wire-ok: path syntax, "go up a level", which has no extension
+    if (name == '..') return '';
+    final dot = name.lastIndexOf('.');
+    return dot <= 0 ? '' : name.substring(dot);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is RelativePath && other.value == value;
+
+  @override
+  int get hashCode => value.hashCode;
+
+  @override
+  String toString() => value;
+}
