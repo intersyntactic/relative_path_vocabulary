@@ -2,7 +2,7 @@ name: is_relative_path_vocabulary
 description: >-
   A path relative to wherever a driver's root is, /-separated and
   normalised, with its JSON.
-version: 0.2.0
+version: 0.2.1
 repository: https://github.com/intersyntactic/relative_path_vocabulary
 
 environment:
