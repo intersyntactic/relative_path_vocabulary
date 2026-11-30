@@ -103,13 +103,35 @@ void main() {
   });
 
   group('RelativePath wire', () {
-    test('round-trips', () {
-      final path = RelativePath('a/b');
-      expect(decodeRelativePath(encodeRelativePath(path)), path);
+    test('every input in normal form round-trips', () {
+      for (final raw in _inputs) {
+        final path = RelativePath(raw);
+        expect(path.toJson(), path.value);
+        expect(RelativePath.fromJson(path.toJson()), path, reason: raw);
+      }
     });
 
-    test('refuses a non-string', () {
-      expect(() => decodeRelativePath(1), throwsFormatException);
+    test('parse accepts exactly the normal form', () {
+      for (final raw in _inputs) {
+        final normal = RelativePath(raw).value == raw;
+        expect(
+          RelativePath.parse(raw)?.value,
+          normal ? raw : null,
+          reason: raw,
+        );
+      }
+    });
+
+    test('fromJson refuses a path not in normal form', () {
+      for (final raw in ['a/./b', '/a', 'a/', 'a//b', 'a/../b', '.']) {
+        expect(() => RelativePath.fromJson(raw), throwsFormatException);
+      }
+    });
+
+    test('fromJson refuses a non-string', () {
+      for (final json in [1, null, <Object?>[], <String, Object?>{}]) {
+        expect(() => RelativePath.fromJson(json), throwsFormatException);
+      }
     });
   });
 }

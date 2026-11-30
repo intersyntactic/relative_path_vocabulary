@@ -14,6 +14,23 @@ final class RelativePath {
 
   final String value;
 
+  /// [raw] as a path when it is already in the normal form [value] keeps,
+  /// so it reads back exactly as written; null for anything else, such as
+  /// `a/./b` or `/a`, which a reader refuses rather than quietly rewrites.
+  static RelativePath? parse(String raw) =>
+      _normalise(raw) == raw ? RelativePath._(raw) : null;
+
+  /// [json] as a path: a string [parse] accepts, or a [FormatException].
+  factory RelativePath.fromJson(Object? json) => switch (json) {
+    final String s =>
+      parse(s) ??
+          (throw const FormatException('not a normalised relative path')),
+    _ => throw const FormatException('not a string'),
+  };
+
+  /// The path as a JSON string, its normal form.
+  String toJson() => value;
+
   /// [raw] with empty and `.` segments dropped and each `..` cancelling the
   /// name before it, so `a/./b/../c/` is `a/c`. A leading `/` is dropped, so
   /// `/a` is `a`. A `..` with no name before it to cancel stays, since it
