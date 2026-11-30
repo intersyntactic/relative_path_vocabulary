@@ -3,4 +3,3 @@
 library;
 
 export 'src/relative_path.dart';
-export 'src/wire.dart';
