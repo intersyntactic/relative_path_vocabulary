@@ -134,4 +134,35 @@ void main() {
       }
     });
   });
+
+  group('text a file system cannot store as written', () {
+    const unstorable = [
+      'a\u0000b',
+      '\u0000',
+      'a/\u0000',
+      'a\uD800b',
+      'a\uDC00b',
+      'a\uD800',
+      '\uDC00\uD800',
+    ];
+
+    test('parse and fromJson refuse it', () {
+      for (final raw in unstorable) {
+        expect(RelativePath.parse(raw), isNull, reason: raw);
+        expect(() => RelativePath.fromJson(raw), throwsFormatException);
+      }
+    });
+
+    test('the constructor refuses it as an ArgumentError', () {
+      for (final raw in unstorable) {
+        expect(() => RelativePath(raw), throwsArgumentError);
+      }
+    });
+
+    test('a paired surrogate, a character outside the BMP, is kept', () {
+      const emoji = 'a/\u{1F600}.txt';
+      expect(RelativePath.parse(emoji)?.value, emoji);
+      expect(RelativePath(emoji).value, emoji);
+    });
+  });
 }

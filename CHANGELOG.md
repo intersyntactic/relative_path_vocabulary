@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- `parse` and `fromJson` refuse a path a file system cannot store as
+  written: one with a NUL, which ends the name early, so `a\u0000b` acted
+  on `a`; or one with a lone surrogate, which UTF-8 encoding turns into
+  U+FFFD. `RelativePath(raw)` refuses the same text with an
+  `ArgumentError`. A character outside the BMP, written as a surrogate
+  pair, is still a path.
+
 ## 0.2.0
 
 - Breaking: `encodeRelativePath` / `decodeRelativePath` are gone.
