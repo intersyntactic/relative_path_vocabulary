@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.2
+
+- `parse` and `fromJson` refuse a path with a noncharacter (U+FDD0 to
+  U+FDEF, and the last two code points of each plane, such as U+FFFE), and
+  `RelativePath(raw)` refuses it with an `ArgumentError`. A `JsonObject`
+  already refuses such text, so the path could be built but not recorded. A
+  file whose name holds a noncharacter can no longer be named by a
+  `RelativePath`.
+- Depends on `checked_json`, whose `isInterchangeText` is the rule for
+  noncharacters and lone surrogates. It needs 0.7.5 or later: beside an
+  older `checked_json`, pub keeps 0.2.1 without an error.
+
 ## 0.2.1
 
 - `parse` and `fromJson` refuse a path a file system cannot store as

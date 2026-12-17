@@ -1,17 +1,26 @@
+import 'package:checked_json/checked_json.dart' show isInterchangeText;
+
 /// A path relative to wherever a driver's root is, `/`-separated and
 /// normalised. The root itself is the empty path.
 ///
 /// Carries no promise about staying inside that root: whether a path may
 /// leave it, and whether a symlink along the way does, are the operator's
 /// choice, enforced by the driver that touches disk. This type normalises
-/// the text, and refuses text a file system cannot store as written: a NUL,
-/// which ends the name early, or a lone surrogate, which UTF-8 cannot carry.
+/// the text, and refuses text a file system cannot store as written (a NUL,
+/// which ends the name early, or a lone surrogate, which UTF-8 cannot carry)
+/// and text a `JsonObject` refuses (a lone surrogate again, or a
+/// noncharacter such as U+FFFE), so every path can be recorded.
 final class RelativePath {
-  /// [raw], written in code, normalised; text a file system cannot store as
-  /// written is an [ArgumentError]. Text from outside goes through [parse].
-  factory RelativePath(String raw) => _storable(raw)
+  /// [raw], written in code, normalised; text with a NUL, a lone surrogate
+  /// or a noncharacter is an [ArgumentError]. Text from outside goes through
+  /// [parse].
+  factory RelativePath(String raw) => _storableAndWritable(raw)
       ? RelativePath._(_normalise(raw))
-      : throw ArgumentError.value(raw, 'raw', 'has a NUL or a lone surrogate');
+      : throw ArgumentError.value(
+          raw,
+          'raw',
+          'has a NUL, a lone surrogate or a noncharacter',
+        );
 
   const RelativePath._(this.value);
 
@@ -22,38 +31,25 @@ final class RelativePath {
   /// [raw] as a path when it is already in the normal form [value] keeps,
   /// so it reads back exactly as written; null for anything else, such as
   /// `a/./b` or `/a`, which a reader refuses rather than quietly rewrites,
-  /// and for text a file system cannot store as written.
+  /// and for text with a NUL, a lone surrogate or a noncharacter.
   static RelativePath? parse(String raw) =>
-      _storable(raw) && _normalise(raw) == raw ? RelativePath._(raw) : null;
+      _storableAndWritable(raw) && _normalise(raw) == raw
+      ? RelativePath._(raw)
+      : null;
 
-  /// Whether [raw] names on disk exactly what it says: no NUL, which a file
-  /// system takes as the end of the name, and no lone surrogate, which
-  /// UTF-8 encoding replaces with U+FFFD.
-  static bool _storable(String raw) {
-    for (var i = 0; i < raw.length; i++) {
-      final unit = raw.codeUnitAt(i);
-      if (unit == 0) return false;
-      if (_isLowSurrogate(unit)) return false;
-      if (_isHighSurrogate(unit)) {
-        if (i + 1 == raw.length || !_isLowSurrogate(raw.codeUnitAt(i + 1))) {
-          return false;
-        }
-        i++;
-      }
-    }
-    return true;
-  }
-
-  static bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
-
-  static bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
+  /// Whether [raw] names on disk exactly what it says and can be written as
+  /// JSON: no NUL, which a file system takes as the end of the name, and
+  /// only text [isInterchangeText] allows.
+  static bool _storableAndWritable(String raw) =>
+      !raw.contains('\u0000') && isInterchangeText(raw);
 
   /// [json] as a path: a string [parse] accepts, or a [FormatException].
   factory RelativePath.fromJson(Object? json) => switch (json) {
     final String s =>
       parse(s) ??
           (throw const FormatException(
-            'not a normalised relative path a file system can store',
+            'not a normalised relative path with no NUL, lone surrogate or '
+            'noncharacter',
           )),
     _ => throw const FormatException('not a string'),
   };

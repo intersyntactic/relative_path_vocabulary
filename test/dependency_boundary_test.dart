@@ -42,7 +42,7 @@ bool _allowed(String target) {
 }
 
 void main() {
-  test('the vocabulary imports only dart:core and other vocabularies', () {
+  test('it imports only dart:core, checked_json and vocabularies', () {
     final violations = <String>[];
     for (final file in Directory(
       'lib',

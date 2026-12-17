@@ -1,3 +1,4 @@
+import 'package:checked_json/checked_json.dart';
 import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -163,6 +164,42 @@ void main() {
       const emoji = 'a/\u{1F600}.txt';
       expect(RelativePath.parse(emoji)?.value, emoji);
       expect(RelativePath(emoji).value, emoji);
+    });
+  });
+
+  group('text a JsonObject refuses', () {
+    final noncharacters = [
+      for (var point = 0xFDD0; point <= 0xFDEF; point++) point,
+      for (var plane = 0; plane <= 0x10; plane++) ...[
+        plane << 16 | 0xFFFE,
+        plane << 16 | 0xFFFF,
+      ],
+    ];
+
+    test('every noncharacter is refused, wherever it is in the path', () {
+      for (final point in noncharacters) {
+        final character = String.fromCharCode(point);
+        for (final raw in [character, 'a$character', 'a/${character}b/c']) {
+          final reason = 'U+${point.toRadixString(16)}';
+          expect(RelativePath.parse(raw), isNull, reason: reason);
+          expect(
+            () => RelativePath.fromJson(raw),
+            throwsFormatException,
+            reason: reason,
+          );
+          expect(() => RelativePath(raw), throwsArgumentError, reason: reason);
+        }
+      }
+    });
+
+    test('the characters beside them are kept, and can be recorded', () {
+      for (final point in [0xFDCF, 0xFDF0, 0xFFFD, 0x10000, 0x1FFFD]) {
+        final raw = 'a${String.fromCharCode(point)}';
+        final path = RelativePath(raw);
+        expect(RelativePath.parse(raw), path);
+        expect(path.value, raw);
+        expect(() => JsonObject.of({'path': path.toJson()}), returnsNormally);
+      }
     });
   });
 }
